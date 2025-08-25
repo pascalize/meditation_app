@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZenSpace - 時間記録版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            color: white;
+            font-size: 2.5rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        main {
+            display: grid;
+            gap: 30px;
+        }
+
+        .section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .section h2 {
+            color: #4a5568;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .music-upload {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .music-upload input[type="file"] {
+            display: none;
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #38a169 0%, #48bb78 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(56, 161, 105, 0.3);
+        }
+
+        .music-list {
+            margin-bottom: 20px;
+        }
+
+        .music-item {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .music-item:hover {
+            background: #e2e8f0;
+        }
+
+        .music-item.selected {
+            background: linear-gradient(135deg, #4299e1 0%, #667eea 100%);
+            color: white;
+        }
+
+        .music-info {
+            flex: 1;
+        }
+
+        .music-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .music-details {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+
+        .music-status {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.2);
+            text-align: center;
+        }
+
+        .duration-info {
+            font-size: 11px;
+            margin-top: 2px;
+            opacity: 0.7;
+        }
+
+        .audio-controls {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        #meditation-audio {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .meditation-status {
+            text-align: center;
+        }
+
+        #status-message {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 18px;
+            color: #4a5568;
+        }
+
+        #start-btn {
+            background: linear-gradient(135deg, #4299e1 0%, #667eea 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        #start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(66, 153, 225, 0.3);
+        }
+
+        #start-btn:disabled {
+            background: #cbd5e0;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+            background: linear-gradient(135deg, #4299e1 0%, #667eea 100%);
+            color: white;
+            border-radius: 10px;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            opacity: 0.9;
+        }
+
+        .time-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .time-stat-item {
+            text-align: center;
+            padding: 10px;
+            background: linear-gradient(135deg, #38a169 0%, #48bb78 100%);
+            color: white;
+            border-radius: 10px;
+        }
+
+        .calendar-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .nav-btn {
+            background: #4299e1;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .nav-btn:hover {
+            background: #3182ce;
+        }
+
+        .nav-btn:disabled {
+            background: #cbd5e0;
+            cursor: not-allowed;
+        }
+
+        .current-month {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        #calendar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            max-width: 350px;
+            margin: 0 auto;
+        }
+
+        .calendar-header {
+            text-align: center;
+            font-weight: bold;
+            padding: 10px;
+            background: #f7fafc;
+            color: #4a5568;
+        }
+
+        .calendar-day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: #f7fafc;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+            position: relative;
+        }
+
+        .calendar-day:hover {
+            background: #e2e8f0;
+        }
+
+        .calendar-day.completed {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            color: white;
+            font-weight: bold;
+        }
+
+        .calendar-day.today {
+            border: 2px solid #4299e1;
+        }
+
+        .calendar-day.other-month {
+            opacity: 0.3;
+        }
+
+        .time-badge {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            font-size: 8px;
+            background: rgba(0,0,0,0.3);
+            color: white;
+            padding: 1px 3px;
+            border-radius: 2px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            header h1 {
+                font-size: 2rem;
+            }
+            
+            .section {
+                padding: 20px;
+            }
+            
+            #calendar {
+                max-width: 300px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .time-stats {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 480px) {
+            header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .section {
+                padding: 15px;
+            }
+            
+            #start-btn, .upload-btn {
+                width: 100%;
+                padding: 12px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .time-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔮 ZenSpace</h1>
+        </header>
+        
+        <main>
+            <!-- 音楽選択セクション -->
+            <div class="section">
+                <h2>音楽選択</h2>
+                
+                <div class="music-upload">
+                    <input type="file" id="music-file" accept="audio/mp3,audio/mpeg" multiple>
+                    <label for="music-file" class="upload-btn">MP3ファイルを選択</label>
+                    <p style="color: #718096; font-size: 14px;">一度に複数ファイルを選択できます</p>
+                </div>
+                
+                <div class="music-list" id="music-list"></div>
+                
+                <div class="audio-controls">
+                    <audio id="meditation-audio" controls style="display: none;">
+                        <source id="audio-source" type="audio/mpeg">
+                        お使いのブラウザはオーディオ要素をサポートしていません。
+                    </audio>
+                </div>
+                
+                <div class="meditation-status">
+                    <div id="status-message">MP3ファイルを選択して瞑想を始めてください</div>
+                    <button id="start-btn" disabled>瞑想開始</button>
+                </div>
+            </div>
+
+            <!-- 統計セクション -->
+            <div class="section">
+                <h2>瞑想統計</h2>
+                
+                <!-- 回数統計 -->
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-value" id="streak-count">0</span>
+                        <span class="stat-label">連続日数</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="total-count">0</span>
+                        <span class="stat-label">総日数</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="this-month-count">0</span>
+                        <span class="stat-label">今月</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="this-week-count">0</span>
+                        <span class="stat-label">今週</span>
+                    </div>
+                </div>
+
+                <!-- 時間統計 -->
+                <div class="time-stats">
+                    <div class="time-stat-item">
+                        <span class="stat-value" id="total-time">0分</span>
+                        <span class="stat-label">累計時間</span>
+                    </div>
+                    <div class="time-stat-item">
+                        <span class="stat-value" id="this-month-time">0分</span>
+                        <span class="stat-label">今月時間</span>
+                    </div>
+                    <div class="time-stat-item">
+                        <span class="stat-value" id="this-week-time">0分</span>
+                        <span class="stat-label">今週時間</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- カレンダーセクション -->
+            <div class="section">
+                <h2>瞑想記録</h2>
+                <div class="calendar-nav">
+                    <button class="nav-btn" id="prev-month">◀</button>
+                    <span class="current-month" id="current-month-display"></span>
+                    <button class="nav-btn" id="next-month">▶</button>
+                </div>
+                <div id="calendar"></div>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        let selectedMusicIndex = -1;
+        let meditationInProgress = false;
+        let musicFiles = [];
+        let currentViewDate = new Date();
+        let selectedMusicDuration = 0;
+        
+        const musicFileInput = document.getElementById('music-file');
+        const musicList = document.getElementById('music-list');
+        const audio = document.getElementById('meditation-audio');
+        const audioSource = document.getElementById('audio-source');
+        const startBtn = document.getElementById('start-btn');
+        const statusMessage = document.getElementById('status-message');
+        const calendar = document.getElementById('calendar');
+        const currentMonthDisplay = document.getElementById('current-month-display');
+        const prevMonthBtn = document.getElementById('prev-month');
+        const nextMonthBtn = document.getElementById('next-month');
+        
+        // ローカルストレージから瞑想記録を読み込み
+        function loadMeditationData() {
+            const data = localStorage.getItem('meditationData');
+            return data ? JSON.parse(data) : { 
+                completedDates: [], 
+                sessions: [] // { date, duration } の配列
+            };
+        }
+        
+        // ローカルストレージに瞑想記録を保存
+        function saveMeditationData(data) {
+            localStorage.setItem('meditationData', JSON.stringify(data));
+        }
+        
+        // 時間をフォーマット（秒 → 分:秒 or 時間:分）
+        function formatTime(seconds) {
+            if (seconds < 60) {
+                return `${Math.round(seconds)}秒`;
+            } else if (seconds < 3600) {
+                const minutes = Math.floor(seconds / 60);
+                const secs = Math.round(seconds % 60);
+                return secs > 0 ? `${minutes}分${secs}秒` : `${minutes}分`;
+            } else {
+                const hours = Math.floor(seconds / 3600);
+                const minutes = Math.floor((seconds % 3600) / 60);
+                return minutes > 0 ? `${hours}時間${minutes}分` : `${hours}時間`;
+            }
+        }
+        
+        // 音楽ファイル選択時の処理（一度に複数選択をメモリに保持）
+        musicFileInput.addEventListener('change', function(e) {
+            musicFiles = Array.from(e.target.files);
+            displayMusicList();
+            
+            if (musicFiles.length > 0) {
+                statusMessage.textContent = `${musicFiles.length}個の音楽ファイルが選択されました。お気に入りを選んでください。`;
+            }
+        });
+        
+        // 音楽リスト表示
+        function displayMusicList() {
+            musicList.innerHTML = '';
+            
+            if (musicFiles.length === 0) {
+                musicList.innerHTML = '<p style="text-align: center; color: #718096;">音楽ファイルを選択してください</p>';
+                return;
+            }
+            
+            musicFiles.forEach((file, index) => {
+                const musicItem = document.createElement('div');
+                musicItem.className = 'music-item';
+                if (selectedMusicIndex === index) {
+                    musicItem.classList.add('selected');
+                }
+                
+                // 仮のオーディオオブジェクトで長さを取得
+                const tempAudio = new Audio();
+                tempAudio.preload = 'metadata';
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    tempAudio.src = e.target.result;
+                    tempAudio.onloadedmetadata = function() {
+                        const durationElement = musicItem.querySelector('.duration-info');
+                        if (durationElement) {
+                            durationElement.textContent = `長さ: ${formatTime(tempAudio.duration)}`;
+                        }
+                    };
+                };
+                reader.readAsDataURL(file);
+                
+                musicItem.innerHTML = `
+                    <div class="music-info">
+                        <div class="music-name">${file.name}</div>
+                        <div class="music-details">${(file.size / 1024 / 1024).toFixed(1)}MB</div>
+                        <div class="duration-info">長さ: 読み込み中...</div>
+                    </div>
+                    <div class="music-status">${selectedMusicIndex === index ? '選択中' : 'クリックで選択'}</div>
+                `;
+                
+                musicItem.addEventListener('click', function() {
+                    selectMusic(index);
+                });
+                
+                musicList.appendChild(musicItem);
+            });
+        }
+        
+        // 音楽選択
+        function selectMusic(index) {
+            if (index < 0 || index >= musicFiles.length) return;
+            
+            selectedMusicIndex = index;
+            const file = musicFiles[index];
+            
+            // FileReader APIを使用してファイルを読み込み
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                audioSource.src = e.target.result;
+                audio.load();
+                audio.style.display = 'block';
+                
+                // 音楽の長さを取得
+                audio.onloadedmetadata = function() {
+                    selectedMusicDuration = audio.duration;
+                    startBtn.disabled = false;
+                    statusMessage.textContent = `${file.name} (${formatTime(selectedMusicDuration)}) が選択されました。瞑想を始めてください。`;
+                };
+            };
+            reader.readAsDataURL(file);
+            
+            displayMusicList(); // 選択状態を更新
+        }
+        
+        // ローカル日付を取得（タイムゾーン対応）
+        function getLocalDateString(date = new Date()) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+        
+        // 瞑想開始
+        startBtn.addEventListener('click', function() {
+            if (!meditationInProgress && selectedMusicIndex >= 0) {
+                startMeditation();
+            }
+        });
+        
+        function startMeditation() {
+            meditationInProgress = true;
+            audio.play().catch(function(error) {
+                console.error('音楽の再生に失敗しました:', error);
+                alert('音楽の再生に失敗しました。ブラウザの設定を確認してください。');
+                meditationInProgress = false;
+            });
+            
+            startBtn.textContent = '瞑想中...';
+            startBtn.disabled = true;
+            statusMessage.textContent = `瞑想中... 音楽が終わるまでリラックスしてください 🧘 (${formatTime(selectedMusicDuration)})`;
+        }
+        
+        // 音楽終了時の処理
+        audio.addEventListener('ended', function() {
+            completeMeditation();
+        });
+        
+        // 瞑想完了処理
+        function completeMeditation() {
+            if (!meditationInProgress) return;
+            
+            meditationInProgress = false;
+            startBtn.textContent = '瞑想開始';
+            startBtn.disabled = false;
+            statusMessage.textContent = `瞑想が完了しました！${formatTime(selectedMusicDuration)}お疲れ様でした 🎉`;
+            
+            // 今日の日付と瞑想時間を記録
+            const today = getLocalDateString();
+            const data = loadMeditationData();
+            
+            // 従来の日付記録（後方互換性のため）
+            if (!data.completedDates.includes(today)) {
+                data.completedDates.push(today);
+            }
+            
+            // 新しい時間記録
+            data.sessions = data.sessions || [];
+            data.sessions.push({
+                date: today,
+                duration: selectedMusicDuration,
+                timestamp: new Date().toISOString()
+            });
+            
+            saveMeditationData(data);
+            renderCalendar();
+            updateStats();
+            
+            setTimeout(() => {
+                statusMessage.textContent = '音楽ファイルを選択して瞑想を始めてください';
+            }, 3000);
+        }
+        
+        // 音楽一時停止/再生時の処理
+        audio.addEventListener('pause', function() {
+            if (meditationInProgress && !audio.ended) {
+                statusMessage.textContent = '瞑想が一時停止されました。再生ボタンを押して続けてください。';
+            }
+        });
+        
+        audio.addEventListener('play', function() {
+            if (meditationInProgress) {
+                statusMessage.textContent = `瞑想中... 音楽が終わるまでリラックスしてください 🧘 (${formatTime(selectedMusicDuration)})`;
+            }
+        });
+        
+        // 連続日数を計算
+        function calculateStreak() {
+            const data = loadMeditationData();
+            const dates = data.completedDates.sort();
+            
+            if (dates.length === 0) return 0;
+            
+            let streak = 0;
+            const today = getLocalDateString();
+            const yesterday = getLocalDateString(new Date(Date.now() - 24 * 60 * 60 * 1000));
+            
+            // 今日または昨日から逆算
+            let checkDate = dates.includes(today) ? today : (dates.includes(yesterday) ? yesterday : null);
+            
+            if (!checkDate) return 0;
+            
+            let currentDate = new Date(checkDate);
+            
+            while (dates.includes(getLocalDateString(currentDate))) {
+                streak++;
+                currentDate.setDate(currentDate.getDate() - 1);
+            }
+            
+            return streak;
+        }
+        
+        // 期間内の瞑想時間を計算
+        function calculateTimeInPeriod(startDate, endDate = null) {
+            const data = loadMeditationData();
+            const sessions = data.sessions || [];
+            
+            return sessions.filter(session => {
+                const sessionDate = new Date(session.date);
+                const start = new Date(startDate);
+                const end = endDate ? new Date(endDate) : new Date();
+                
+                return sessionDate >= start && sessionDate <= end;
+            }).reduce((total, session) => total + (session.duration || 0), 0);
+        }
+        
+        // 統計情報を更新
+        function updateStats() {
+            const data = loadMeditationData();
+            const dates = data.completedDates;
+            const sessions = data.sessions || [];
+            const today = new Date();
+            const thisMonth = today.getMonth();
+            const thisYear = today.getFullYear();
+            
+            // 連続日数
+            document.getElementById('streak-count').textContent = calculateStreak();
+            
+            // 総日数
+            document.getElementById('total-count').textContent = dates.length;
+            
+            // 今月の日数
+            const thisMonthCount = dates.filter(date => {
+                const d = new Date(date);
+                return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
+            }).length;
+            document.getElementById('this-month-count').textContent = thisMonthCount;
+            
+            // 今週の日数
+            const startOfWeek = new Date(today);
+            startOfWeek.setDate(today.getDate() - today.getDay());
+            startOfWeek.setHours(0, 0, 0, 0);
+            
+            const thisWeekCount = dates.filter(date => {
+                const d = new Date(date);
+                return d >= startOfWeek;
+            }).length;
+            document.getElementById('this-week-count').textContent = thisWeekCount;
+            
+            // 時間統計
+            const totalTime = sessions.reduce((sum, session) => sum + (session.duration || 0), 0);
+            document.getElementById('total-time').textContent = formatTime(totalTime);
+            
+            // 今月の時間
+            const startOfMonth = new Date(thisYear, thisMonth, 1);
+            const thisMonthTime = calculateTimeInPeriod(startOfMonth);
+            document.getElementById('this-month-time').textContent = formatTime(thisMonthTime);
+            
+            // 今週の時間  
+            const thisWeekTime = calculateTimeInPeriod(startOfWeek);
+            document.getElementById('this-week-time').textContent = formatTime(thisWeekTime);
+            
+        }
+        
+        // 日付の瞑想時間を取得
+        function getDayMeditationTime(dateStr) {
+            const data = loadMeditationData();
+            const sessions = data.sessions || [];
+            
+            return sessions
+                .filter(session => session.date === dateStr)
+                .reduce((total, session) => total + (session.duration || 0), 0);
+        }
+        
+        // カレンダー表示
+        function renderCalendar() {
+            calendar.innerHTML = '';
+            
+            const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+            weekdays.forEach(day => {
+                const header = document.createElement('div');
+                header.className = 'calendar-header';
+                header.textContent = day;
+                calendar.appendChild(header);
+            });
+            
+            const viewMonth = currentViewDate.getMonth();
+            const viewYear = currentViewDate.getFullYear();
+            const firstDay = new Date(viewYear, viewMonth, 1);
+            const startDate = new Date(firstDay);
+            startDate.setDate(startDate.getDate() - firstDay.getDay());
+            
+            const data = loadMeditationData();
+            const today = new Date();
+            
+            // 月表示を更新
+            currentMonthDisplay.textContent = `${viewYear}年${viewMonth + 1}月`;
+            
+            // 前/次月ボタンの制御（過去3ヶ月まで）
+            const threeMonthsAgo = new Date();
+            threeMonthsAgo.setMonth(today.getMonth() - 3);
+            
+            prevMonthBtn.disabled = currentViewDate <= threeMonthsAgo;
+            nextMonthBtn.disabled = currentViewDate >= today;
+            
+            for (let i = 0; i < 42; i++) {
+                const cellDate = new Date(startDate);
+                cellDate.setDate(startDate.getDate() + i);
+                
+                const dayElement = document.createElement('div');
+                dayElement.className = 'calendar-day';
+                dayElement.textContent = cellDate.getDate();
+                
+                if (cellDate.getMonth() !== viewMonth) {
+                    dayElement.classList.add('other-month');
+                }
+                
+                const dateStr = getLocalDateString(cellDate);
+                if (data.completedDates.includes(dateStr)) {
+                    dayElement.classList.add('completed');
+                    
+                    // 時間バッジを追加
+                    const dayTime = getDayMeditationTime(dateStr);
+                    if (dayTime > 0) {
+                        const timeBadge = document.createElement('div');
+                        timeBadge.className = 'time-badge';
+                        timeBadge.textContent = formatTime(dayTime).replace('時間', 'h').replace('分', 'm').replace('秒', 's');
+                        dayElement.appendChild(timeBadge);
+                    }
+                }
+                
+                if (cellDate.toDateString() === today.toDateString()) {
+                    dayElement.classList.add('today');
+                }
+                
+                calendar.appendChild(dayElement);
+            }
+        }
+        
+        // カレンダーナビゲーション
+        prevMonthBtn.addEventListener('click', function() {
+            currentViewDate.setMonth(currentViewDate.getMonth() - 1);
+            renderCalendar();
+        });
+        
+        nextMonthBtn.addEventListener('click', function() {
+            currentViewDate.setMonth(currentViewDate.getMonth() + 1);
+            renderCalendar();
+        });
+        
+        // 初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            renderCalendar();
+            updateStats();
+        });
+    </script>
+</body>
+</html>
