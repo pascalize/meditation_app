@@ -373,6 +373,18 @@
                     <input type="file" id="music-file" accept="audio/mp3,audio/mpeg" multiple>
                     <label for="music-file" class="upload-btn">MP3ファイルを選択</label>
                     <p style="color: #718096; font-size: 14px;">一度に複数ファイルを選択できます</p>
+                    
+                    <!-- 進捗表示 -->
+                    <div id="upload-progress" style="display: none; margin-top: 15px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                            <span id="progress-text">ファイルを処理中...</span>
+                            <span id="progress-percent">0%</span>
+                        </div>
+                        <div style="background: #e2e8f0; border-radius: 10px; height: 8px; overflow: hidden;">
+                            <div id="progress-bar" style="background: linear-gradient(135deg, #4299e1 0%, #667eea 100%); height: 100%; width: 0%; transition: width 0.3s ease;"></div>
+                        </div>
+                        <div id="file-status" style="margin-top: 10px; font-size: 12px; color: #718096;"></div>
+                    </div>
                 </div>
                 
                 <div class="music-list" id="music-list"></div>
@@ -520,24 +532,77 @@
             localStorage.setItem('savedMusicFiles', JSON.stringify(filesToSave));
         }
         
-        // 音楽ファイル選択時の処理（一度に複数選択をメモリに保持）
-        musicFileInput.addEventListener('change', function(e) {
-            const newFiles = Array.from(e.target.files);
+        // 進捗表示要素を取得
+        const uploadProgress = document.getElementById('upload-progress');
+        const progressText = document.getElementById('progress-text');
+        const progressPercent = document.getElementById('progress-percent');
+        const progressBar = document.getElementById('progress-bar');
+        const fileStatus = document.getElementById('file-status');
+        
+        // 進捗を更新する関数
+        function updateProgress(current, total, fileName = '') {
+            const percent = Math.round((current / total) * 100);
+            progressPercent.textContent = `${percent}%`;
+            progressBar.style.width = `${percent}%`;
             
-            // 新しいファイルをBase64に変換してメモリに保存
-            Promise.all(newFiles.map(file => {
-                return new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        resolve({
-                            name: file.name,
-                            size: file.size,
-                            data: e.target.result
-                        });
-                    };
-                    reader.readAsDataURL(file);
-                });
-            })).then(convertedFiles => {
+            if (fileName) {
+                progressText.textContent = `処理中: ${fileName}`;
+                fileStatus.textContent = `${current}/${total}ファイル完了`;
+            }
+        }
+        
+        // 進捗表示を開始
+        function showProgress() {
+            uploadProgress.style.display = 'block';
+            updateProgress(0, 1);
+        }
+        
+        // 進捗表示を隠す
+        function hideProgress() {
+            setTimeout(() => {
+                uploadProgress.style.display = 'none';
+            }, 1000);
+        }
+        
+        // 音楽ファイル選択時の処理（進捗表示付き）
+        musicFileInput.addEventListener('change', async function(e) {
+            const newFiles = Array.from(e.target.files);
+            if (newFiles.length === 0) return;
+            
+            showProgress();
+            progressText.textContent = 'ファイル変換を開始しています...';
+            
+            try {
+                // 各ファイルを順番に処理して進捗を表示
+                const convertedFiles = [];
+                
+                for (let i = 0; i < newFiles.length; i++) {
+                    const file = newFiles[i];
+                    updateProgress(i, newFiles.length, file.name);
+                    
+                    const convertedFile = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            resolve({
+                                name: file.name,
+                                size: file.size,
+                                data: e.target.result
+                            });
+                        };
+                        reader.onerror = () => reject(new Error(`ファイル読み込みエラー: ${file.name}`));
+                        reader.readAsDataURL(file);
+                    });
+                    
+                    convertedFiles.push(convertedFile);
+                    
+                    // 少し待機して進捗を視覚的に確認しやすくする
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+                
+                // 最終段階: LocalStorageに保存
+                updateProgress(newFiles.length, newFiles.length, '');
+                progressText.textContent = 'ブラウザに保存中...';
+                
                 // 既存の保存済みファイルと結合
                 const savedFiles = loadSavedMusic();
                 musicFiles = [...savedFiles, ...convertedFiles];
@@ -547,10 +612,22 @@
                 
                 displayMusicList();
                 
+                // 完了メッセージ
+                progressText.textContent = '完了しました！';
+                progressPercent.textContent = '100%';
+                fileStatus.textContent = `${convertedFiles.length}個のファイルが追加されました`;
+                
                 if (convertedFiles.length > 0) {
                     statusMessage.textContent = `${convertedFiles.length}個の新しい音楽ファイルが追加されました。お気に入りを選んでください。`;
                 }
-            });
+                
+            } catch (error) {
+                console.error('ファイル処理エラー:', error);
+                progressText.textContent = 'エラーが発生しました';
+                fileStatus.textContent = error.message;
+            } finally {
+                hideProgress();
+            }
         });
         
 
