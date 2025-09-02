@@ -471,7 +471,7 @@
         const musicFileInput = document.getElementById('music-file');
         const musicList = document.getElementById('music-list');
         const audio = document.getElementById('meditation-audio');
-        const audioSource = document.getElementById('audio-source');
+        const audioSourceElement = document.getElementById('audio-source');
         const startBtn = document.getElementById('start-btn');
         const statusMessage = document.getElementById('status-message');
         const calendar = document.getElementById('calendar');
@@ -685,7 +685,7 @@
             
             // 既にBase64データがある場合はそれを使用
             if (file.data) {
-                audioSource.src = file.data;
+                audioSourceElement.src = file.data;
                 audio.load();
                 audio.style.display = 'block';
                 
@@ -699,7 +699,7 @@
                 // Fileオブジェクトの場合（従来の処理）
                 const reader = new FileReader();
                 reader.onload = function(e) {
-                    audioSource.src = e.target.result;
+                    audioSourceElement.src = e.target.result;
                     audio.load();
                     audio.style.display = 'block';
                     
