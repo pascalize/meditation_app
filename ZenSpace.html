@@ -385,7 +385,7 @@
                 </div>
                 
                 <div class="meditation-status">
-                    <div id="status-message">MP3ファイルを選択して瞑想を始めてください</div>
+                    <div id="status-message">音楽を選択して瞑想を始めてください</div>
                     <button id="start-btn" disabled>瞑想開始</button>
                 </div>
             </div>
@@ -450,6 +450,17 @@
         let musicFiles = [];
         let currentViewDate = new Date();
         let selectedMusicDuration = 0;
+        let audioContext = null;
+        let audioBuffer = null;
+        let audioSource = null;
+        
+        // デフォルト音楽設定
+        const defaultSounds = [
+            { name: "雨音 (5分)", duration: 300, type: "rain" },
+            { name: "波音 (10分)", duration: 600, type: "ocean" },
+            { name: "森の音 (15分)", duration: 900, type: "forest" },
+            { name: "無音 (3分)", duration: 180, type: "silence" }
+        ];
         
         const musicFileInput = document.getElementById('music-file');
         const musicList = document.getElementById('music-list');
@@ -501,13 +512,79 @@
             }
         });
         
-        // 音楽リスト表示
+        // Web Audio APIで環境音を生成
+        function generateAmbientSound(type, duration) {
+            return new Promise((resolve) => {
+                const sampleRate = 44100;
+                const samples = sampleRate * duration;
+                const arrayBuffer = audioContext.createBuffer(1, samples, sampleRate);
+                const channelData = arrayBuffer.getChannelData(0);
+                
+                for (let i = 0; i < samples; i++) {
+                    let sample = 0;
+                    const time = i / sampleRate;
+                    
+                    switch (type) {
+                        case 'rain':
+                            // 雨音（ホワイトノイズベース）
+                            sample = (Math.random() - 0.5) * 0.3 * (1 + Math.sin(time * 0.1) * 0.3);
+                            break;
+                        case 'ocean':
+                            // 波音（低周波の波形）
+                            sample = Math.sin(time * Math.PI * 0.5) * 0.2 * (Math.random() * 0.5 + 0.5);
+                            sample += Math.sin(time * Math.PI * 0.3) * 0.1;
+                            break;
+                        case 'forest':
+                            // 森の音（複数の周波数を組み合わせ）
+                            sample = Math.sin(time * Math.PI * 0.2) * 0.15;
+                            sample += Math.sin(time * Math.PI * 0.8) * 0.05 * Math.random();
+                            break;
+                        case 'silence':
+                        default:
+                            sample = 0;
+                            break;
+                    }
+                    
+                    channelData[i] = sample;
+                }
+                
+                resolve(arrayBuffer);
+            });
+        }
+
+        // 音楽リスト表示（デフォルト音楽を含む）
         function displayMusicList() {
             musicList.innerHTML = '';
             
-            if (musicFiles.length === 0) {
-                musicList.innerHTML = '<p style="text-align: center; color: #718096;">音楽ファイルを選択してください</p>';
-                return;
+            // デフォルト音楽を表示
+            defaultSounds.forEach((sound, index) => {
+                const musicItem = document.createElement('div');
+                musicItem.className = 'music-item';
+                const actualIndex = index - defaultSounds.length; // 負のインデックスでデフォルト音楽を識別
+                
+                if (selectedMusicIndex === actualIndex) {
+                    musicItem.classList.add('selected');
+                }
+                
+                musicItem.innerHTML = `
+                    <div class="music-info">
+                        <div class="music-name">${sound.name}</div>
+                        <div class="music-details">生成音</div>
+                        <div class="duration-info">長さ: ${formatTime(sound.duration)}</div>
+                    </div>
+                    <div class="music-status">${selectedMusicIndex === actualIndex ? '選択中' : 'クリックで選択'}</div>
+                `;
+                
+                musicItem.addEventListener('click', function() {
+                    selectDefaultSound(actualIndex);
+                });
+                
+                musicList.appendChild(musicItem);
+            });
+            
+            // アップロードファイルがある場合は追加表示
+            if (musicFiles.length === 0 && selectedMusicIndex >= 0) {
+                return; // デフォルト音楽のみの場合は終了
             }
             
             musicFiles.forEach((file, index) => {
@@ -550,7 +627,23 @@
             });
         }
         
-        // 音楽選択
+        // デフォルト音楽選択
+        function selectDefaultSound(index) {
+            if (index >= 0 || index < -defaultSounds.length) return;
+            
+            selectedMusicIndex = index;
+            const soundIndex = Math.abs(index) - 1;
+            const sound = defaultSounds[soundIndex];
+            
+            selectedMusicDuration = sound.duration;
+            startBtn.disabled = false;
+            statusMessage.textContent = `${sound.name} が選択されました。瞑想を始めてください。`;
+            audio.style.display = 'none'; // Web Audio APIを使うのでHTML audioは隠す
+            
+            displayMusicList(); // 選択状態を更新
+        }
+
+        // アップロードファイル選択
         function selectMusic(index) {
             if (index < 0 || index >= musicFiles.length) return;
             
@@ -591,17 +684,51 @@
             }
         });
         
-        function startMeditation() {
+        async function startMeditation() {
             meditationInProgress = true;
-            audio.play().catch(function(error) {
-                console.error('音楽の再生に失敗しました:', error);
-                alert('音楽の再生に失敗しました。ブラウザの設定を確認してください。');
-                meditationInProgress = false;
-            });
-            
             startBtn.textContent = '瞑想中...';
             startBtn.disabled = true;
             statusMessage.textContent = `瞑想中... 音楽が終わるまでリラックスしてください 🧘 (${formatTime(selectedMusicDuration)})`;
+            
+            try {
+                if (selectedMusicIndex < 0) {
+                    // デフォルト音楽（Web Audio API使用）
+                    if (!audioContext) {
+                        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    }
+                    
+                    if (audioContext.state === 'suspended') {
+                        await audioContext.resume();
+                    }
+                    
+                    const soundIndex = Math.abs(selectedMusicIndex) - 1;
+                    const sound = defaultSounds[soundIndex];
+                    
+                    statusMessage.textContent = `${sound.name} を生成中...`;
+                    audioBuffer = await generateAmbientSound(sound.type, sound.duration);
+                    
+                    audioSource = audioContext.createBufferSource();
+                    audioSource.buffer = audioBuffer;
+                    audioSource.connect(audioContext.destination);
+                    
+                    audioSource.onended = function() {
+                        completeMeditation();
+                    };
+                    
+                    audioSource.start();
+                    statusMessage.textContent = `瞑想中... リラックスしてください 🧘 (${formatTime(selectedMusicDuration)})`;
+                    
+                } else {
+                    // アップロードファイル（従来の方法）
+                    await audio.play();
+                }
+            } catch (error) {
+                console.error('音楽の再生に失敗しました:', error);
+                alert('音楽の再生に失敗しました。ブラウザの設定を確認してください。');
+                meditationInProgress = false;
+                startBtn.textContent = '瞑想開始';
+                startBtn.disabled = false;
+            }
         }
         
         // 音楽終了時の処理
@@ -835,6 +962,12 @@
         document.addEventListener('DOMContentLoaded', function() {
             renderCalendar();
             updateStats();
+            displayMusicList(); // デフォルト音楽を表示
+            
+            // 最初のデフォルト音楽を自動選択
+            if (defaultSounds.length > 0) {
+                selectDefaultSound(-1); // 最初のデフォルト音楽を選択
+            }
         });
     </script>
 </body>
