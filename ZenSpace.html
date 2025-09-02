@@ -450,16 +450,10 @@
         let musicFiles = [];
         let currentViewDate = new Date();
         let selectedMusicDuration = 0;
-        let audioContext = null;
-        let audioBuffer = null;
-        let audioSource = null;
         
-        // デフォルト音楽設定
+        // デフォルト音楽設定（埋め込み用）
         const defaultSounds = [
-            { name: "雨音 (5分)", duration: 300, type: "rain" },
-            { name: "波音 (10分)", duration: 600, type: "ocean" },
-            { name: "森の音 (15分)", duration: 900, type: "forest" },
-            { name: "無音 (3分)", duration: 180, type: "silence" }
+            { name: "お気に入りの音楽", duration: 0, type: "file", path: "path/to/your/music.mp3" } // あなたのMP3ファイル
         ];
         
         const musicFileInput = document.getElementById('music-file');
@@ -502,90 +496,67 @@
             }
         }
         
+        // LocalStorageから保存済み音楽を読み込み
+        function loadSavedMusic() {
+            const saved = localStorage.getItem('savedMusicFiles');
+            if (saved) {
+                const savedFiles = JSON.parse(saved);
+                return savedFiles.map(fileData => ({
+                    name: fileData.name,
+                    data: fileData.data,
+                    size: fileData.size
+                }));
+            }
+            return [];
+        }
+        
+        // LocalStorageに音楽ファイルを保存
+        function saveMusicFiles(files) {
+            const filesToSave = files.map(file => ({
+                name: file.name,
+                data: file.data || null,
+                size: file.size
+            }));
+            localStorage.setItem('savedMusicFiles', JSON.stringify(filesToSave));
+        }
+        
         // 音楽ファイル選択時の処理（一度に複数選択をメモリに保持）
         musicFileInput.addEventListener('change', function(e) {
-            musicFiles = Array.from(e.target.files);
-            displayMusicList();
+            const newFiles = Array.from(e.target.files);
             
-            if (musicFiles.length > 0) {
-                statusMessage.textContent = `${musicFiles.length}個の音楽ファイルが選択されました。お気に入りを選んでください。`;
-            }
+            // 新しいファイルをBase64に変換してメモリに保存
+            Promise.all(newFiles.map(file => {
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        resolve({
+                            name: file.name,
+                            size: file.size,
+                            data: e.target.result
+                        });
+                    };
+                    reader.readAsDataURL(file);
+                });
+            })).then(convertedFiles => {
+                // 既存の保存済みファイルと結合
+                const savedFiles = loadSavedMusic();
+                musicFiles = [...savedFiles, ...convertedFiles];
+                
+                // LocalStorageに保存
+                saveMusicFiles(musicFiles);
+                
+                displayMusicList();
+                
+                if (convertedFiles.length > 0) {
+                    statusMessage.textContent = `${convertedFiles.length}個の新しい音楽ファイルが追加されました。お気に入りを選んでください。`;
+                }
+            });
         });
         
-        // Web Audio APIで環境音を生成
-        function generateAmbientSound(type, duration) {
-            return new Promise((resolve) => {
-                const sampleRate = 44100;
-                const samples = sampleRate * duration;
-                const arrayBuffer = audioContext.createBuffer(1, samples, sampleRate);
-                const channelData = arrayBuffer.getChannelData(0);
-                
-                for (let i = 0; i < samples; i++) {
-                    let sample = 0;
-                    const time = i / sampleRate;
-                    
-                    switch (type) {
-                        case 'rain':
-                            // 雨音（ホワイトノイズベース）
-                            sample = (Math.random() - 0.5) * 0.3 * (1 + Math.sin(time * 0.1) * 0.3);
-                            break;
-                        case 'ocean':
-                            // 波音（低周波の波形）
-                            sample = Math.sin(time * Math.PI * 0.5) * 0.2 * (Math.random() * 0.5 + 0.5);
-                            sample += Math.sin(time * Math.PI * 0.3) * 0.1;
-                            break;
-                        case 'forest':
-                            // 森の音（複数の周波数を組み合わせ）
-                            sample = Math.sin(time * Math.PI * 0.2) * 0.15;
-                            sample += Math.sin(time * Math.PI * 0.8) * 0.05 * Math.random();
-                            break;
-                        case 'silence':
-                        default:
-                            sample = 0;
-                            break;
-                    }
-                    
-                    channelData[i] = sample;
-                }
-                
-                resolve(arrayBuffer);
-            });
-        }
 
-        // 音楽リスト表示（デフォルト音楽を含む）
+        // 音楽リスト表示
         function displayMusicList() {
             musicList.innerHTML = '';
-            
-            // デフォルト音楽を表示
-            defaultSounds.forEach((sound, index) => {
-                const musicItem = document.createElement('div');
-                musicItem.className = 'music-item';
-                const actualIndex = index - defaultSounds.length; // 負のインデックスでデフォルト音楽を識別
-                
-                if (selectedMusicIndex === actualIndex) {
-                    musicItem.classList.add('selected');
-                }
-                
-                musicItem.innerHTML = `
-                    <div class="music-info">
-                        <div class="music-name">${sound.name}</div>
-                        <div class="music-details">生成音</div>
-                        <div class="duration-info">長さ: ${formatTime(sound.duration)}</div>
-                    </div>
-                    <div class="music-status">${selectedMusicIndex === actualIndex ? '選択中' : 'クリックで選択'}</div>
-                `;
-                
-                musicItem.addEventListener('click', function() {
-                    selectDefaultSound(actualIndex);
-                });
-                
-                musicList.appendChild(musicItem);
-            });
-            
-            // アップロードファイルがある場合は追加表示
-            if (musicFiles.length === 0 && selectedMusicIndex >= 0) {
-                return; // デフォルト音楽のみの場合は終了
-            }
             
             musicFiles.forEach((file, index) => {
                 const musicItem = document.createElement('div');
@@ -627,21 +598,6 @@
             });
         }
         
-        // デフォルト音楽選択
-        function selectDefaultSound(index) {
-            if (index >= 0 || index < -defaultSounds.length) return;
-            
-            selectedMusicIndex = index;
-            const soundIndex = Math.abs(index) - 1;
-            const sound = defaultSounds[soundIndex];
-            
-            selectedMusicDuration = sound.duration;
-            startBtn.disabled = false;
-            statusMessage.textContent = `${sound.name} が選択されました。瞑想を始めてください。`;
-            audio.style.display = 'none'; // Web Audio APIを使うのでHTML audioは隠す
-            
-            displayMusicList(); // 選択状態を更新
-        }
 
         // アップロードファイル選択
         function selectMusic(index) {
@@ -650,10 +606,9 @@
             selectedMusicIndex = index;
             const file = musicFiles[index];
             
-            // FileReader APIを使用してファイルを読み込み
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                audioSource.src = e.target.result;
+            // 既にBase64データがある場合はそれを使用
+            if (file.data) {
+                audioSource.src = file.data;
                 audio.load();
                 audio.style.display = 'block';
                 
@@ -663,8 +618,23 @@
                     startBtn.disabled = false;
                     statusMessage.textContent = `${file.name} (${formatTime(selectedMusicDuration)}) が選択されました。瞑想を始めてください。`;
                 };
-            };
-            reader.readAsDataURL(file);
+            } else {
+                // Fileオブジェクトの場合（従来の処理）
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    audioSource.src = e.target.result;
+                    audio.load();
+                    audio.style.display = 'block';
+                    
+                    // 音楽の長さを取得
+                    audio.onloadedmetadata = function() {
+                        selectedMusicDuration = audio.duration;
+                        startBtn.disabled = false;
+                        statusMessage.textContent = `${file.name} (${formatTime(selectedMusicDuration)}) が選択されました。瞑想を始めてください。`;
+                    };
+                };
+                reader.readAsDataURL(file);
+            }
             
             displayMusicList(); // 選択状態を更新
         }
@@ -691,37 +661,8 @@
             statusMessage.textContent = `瞑想中... 音楽が終わるまでリラックスしてください 🧘 (${formatTime(selectedMusicDuration)})`;
             
             try {
-                if (selectedMusicIndex < 0) {
-                    // デフォルト音楽（Web Audio API使用）
-                    if (!audioContext) {
-                        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                    }
-                    
-                    if (audioContext.state === 'suspended') {
-                        await audioContext.resume();
-                    }
-                    
-                    const soundIndex = Math.abs(selectedMusicIndex) - 1;
-                    const sound = defaultSounds[soundIndex];
-                    
-                    statusMessage.textContent = `${sound.name} を生成中...`;
-                    audioBuffer = await generateAmbientSound(sound.type, sound.duration);
-                    
-                    audioSource = audioContext.createBufferSource();
-                    audioSource.buffer = audioBuffer;
-                    audioSource.connect(audioContext.destination);
-                    
-                    audioSource.onended = function() {
-                        completeMeditation();
-                    };
-                    
-                    audioSource.start();
-                    statusMessage.textContent = `瞑想中... リラックスしてください 🧘 (${formatTime(selectedMusicDuration)})`;
-                    
-                } else {
-                    // アップロードファイル（従来の方法）
-                    await audio.play();
-                }
+                // MP3ファイル再生
+                await audio.play();
             } catch (error) {
                 console.error('音楽の再生に失敗しました:', error);
                 alert('音楽の再生に失敗しました。ブラウザの設定を確認してください。');
@@ -906,11 +847,11 @@
             // 月表示を更新
             currentMonthDisplay.textContent = `${viewYear}年${viewMonth + 1}月`;
             
-            // 前/次月ボタンの制御（過去3ヶ月まで）
-            const threeMonthsAgo = new Date();
-            threeMonthsAgo.setMonth(today.getMonth() - 3);
+            // 前/次月ボタンの制御（過去6ヶ月まで）
+            const sixMonthsAgo = new Date();
+            sixMonthsAgo.setMonth(today.getMonth() - 6);
             
-            prevMonthBtn.disabled = currentViewDate <= threeMonthsAgo;
+            prevMonthBtn.disabled = currentViewDate <= sixMonthsAgo;
             nextMonthBtn.disabled = currentViewDate >= today;
             
             for (let i = 0; i < 42; i++) {
@@ -962,11 +903,17 @@
         document.addEventListener('DOMContentLoaded', function() {
             renderCalendar();
             updateStats();
-            displayMusicList(); // デフォルト音楽を表示
             
-            // 最初のデフォルト音楽を自動選択
-            if (defaultSounds.length > 0) {
-                selectDefaultSound(-1); // 最初のデフォルト音楽を選択
+            // 保存済み音楽ファイルを読み込み
+            musicFiles = loadSavedMusic();
+            displayMusicList();
+            
+            // 保存済みファイルがある場合は最初のファイルを自動選択
+            if (musicFiles.length > 0) {
+                selectMusic(0); // 最初の保存済み音楽を選択
+                statusMessage.textContent = `保存済みの音楽「${musicFiles[0].name}」が自動選択されました。`;
+            } else {
+                statusMessage.textContent = 'MP3ファイルを選択して瞑想を始めてください';
             }
         });
     </script>
