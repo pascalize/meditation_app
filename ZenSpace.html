@@ -132,6 +132,32 @@
             opacity: 0.7;
         }
 
+        .delete-btn {
+            background: #e53e3e;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 10px;
+            cursor: pointer;
+            margin-left: 8px;
+            transition: background 0.2s;
+        }
+
+        .delete-btn:hover {
+            background: #c53030;
+        }
+
+        .music-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        #clear-all-btn:hover {
+            background: #c53030 !important;
+        }
+
         .audio-controls {
             text-align: center;
             margin-bottom: 30px;
@@ -372,6 +398,7 @@
                 <div class="music-upload">
                     <input type="file" id="music-file" accept="audio/mp3,audio/mpeg" multiple>
                     <label for="music-file" class="upload-btn">MP3ファイルを選択</label>
+                    <button id="clear-all-btn" onclick="clearAllSavedFiles()" style="background: #e53e3e; color: white; border: none; padding: 8px 16px; border-radius: 15px; font-size: 12px; cursor: pointer; margin-left: 10px; transition: background 0.2s;">全削除</button>
                     <p style="color: #718096; font-size: 14px;">一度に複数ファイルを選択できます</p>
                     <div id="storage-info" style="font-size: 12px; color: #718096; margin-top: 10px;"></div>
                     
@@ -560,8 +587,8 @@
                 const newDataSize = dataString.length;
                 const totalSize = currentSize + newDataSize;
                 
-                // 8MBを超える場合は警告（より多くのファイルを保存可能）
-                if (totalSize > 8 * 1024 * 1024) {
+                // 4MBを超える場合は警告（スマホでも安全に使用可能）
+                if (totalSize > 4 * 1024 * 1024) {
                     throw new Error('QUOTA_EXCEEDED');
                 }
                 
@@ -597,10 +624,82 @@
             }
         }
         
+        // 保存済みファイルを削除
+        function deleteSavedFile(index) {
+            if (index < 0 || index >= musicFiles.length) return;
+            
+            const file = musicFiles[index];
+            const confirmMessage = `「${file.name}」を削除しますか？\nこの操作は取り消せません。`;
+            
+            if (confirm(confirmMessage)) {
+                // 選択中のファイルが削除される場合の処理
+                if (selectedMusicIndex === index) {
+                    selectedMusicIndex = -1;
+                    startBtn.disabled = true;
+                    audio.style.display = 'none';
+                    statusMessage.textContent = '削除されました。新しい音楽を選択してください。';
+                } else if (selectedMusicIndex > index) {
+                    // 選択中のインデックスを調整
+                    selectedMusicIndex--;
+                }
+                
+                // 配列から削除
+                musicFiles.splice(index, 1);
+                
+                // LocalStorageを更新
+                saveMusicFiles(musicFiles);
+                
+                // 表示を更新
+                displayMusicList();
+                updateStorageInfo();
+                
+                statusMessage.textContent = `「${file.name}」を削除しました。`;
+                
+                // 3秒後にメッセージをリセット
+                setTimeout(() => {
+                    if (musicFiles.length > 0) {
+                        statusMessage.textContent = '音楽を選択して瞑想を始めてください';
+                    } else {
+                        statusMessage.textContent = 'MP3ファイルを選択して瞑想を始めてください';
+                    }
+                }, 3000);
+            }
+        }
+        
+        // 全ての保存済みファイルを削除
+        function clearAllSavedFiles() {
+            if (musicFiles.length === 0) {
+                alert('削除するファイルがありません。');
+                return;
+            }
+            
+            const confirmMessage = `保存済みの${musicFiles.length}個全てのファイルを削除しますか？\nこの操作は取り消せません。`;
+            
+            if (confirm(confirmMessage)) {
+                musicFiles = [];
+                selectedMusicIndex = -1;
+                startBtn.disabled = true;
+                audio.style.display = 'none';
+                
+                // LocalStorageをクリア
+                localStorage.removeItem('savedMusicFiles');
+                
+                // 表示を更新
+                displayMusicList();
+                updateStorageInfo();
+                
+                statusMessage.textContent = '全ての保存済みファイルを削除しました。';
+                
+                setTimeout(() => {
+                    statusMessage.textContent = 'MP3ファイルを選択して瞑想を始めてください';
+                }, 3000);
+            }
+        }
+
         // 容量情報を更新
         function updateStorageInfo() {
             const currentSize = getLocalStorageSize();
-            const maxSize = 8 * 1024 * 1024; // 8MB（より多くのファイルを保存可能）
+            const maxSize = 4 * 1024 * 1024; // 4MB（スマホでも安全）
             const usagePercent = Math.round((currentSize / maxSize) * 100);
             const currentMB = (currentSize / 1024 / 1024).toFixed(2);
             
@@ -609,7 +708,7 @@
             else if (usagePercent > 60) statusColor = '#dd6b20';
             
             storageInfo.innerHTML = `
-                ブラウザ容量使用状況: ${currentMB}MB / 8MB (${usagePercent}%)
+                ブラウザ容量使用状況: ${currentMB}MB / 4MB (${usagePercent}%) 📱スマホ対応
                 ${usagePercent > 80 ? ' ⚠️ 容量が不足しています' : ''}
             `;
             storageInfo.style.color = statusColor;
@@ -736,7 +835,10 @@
                         <div class="music-details">${(file.size / 1024 / 1024).toFixed(1)}MB</div>
                         <div class="duration-info">長さ: 取得中...</div>
                     </div>
-                    <div class="music-status">${selectedMusicIndex === index ? '選択中' : 'クリックで選択'}</div>
+                    <div class="music-actions">
+                        <div class="music-status">${selectedMusicIndex === index ? '選択中' : 'クリックで選択'}</div>
+                        ${file.data ? `<button class="delete-btn" onclick="deleteSavedFile(${index}); event.stopPropagation();">削除</button>` : ''}
+                    </div>
                 `;
                 
                 // 仮のオーディオオブジェクトで長さを取得
