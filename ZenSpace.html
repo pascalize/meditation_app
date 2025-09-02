@@ -587,8 +587,8 @@
                 const newDataSize = dataString.length;
                 const totalSize = currentSize + newDataSize;
                 
-                // 4MBを超える場合は警告（スマホでも安全に使用可能）
-                if (totalSize > 4 * 1024 * 1024) {
+                // 5MBを超える場合は警告（スマホでの標準容量）
+                if (totalSize > 5 * 1024 * 1024) {
                     throw new Error('QUOTA_EXCEEDED');
                 }
                 
@@ -699,7 +699,7 @@
         // 容量情報を更新
         function updateStorageInfo() {
             const currentSize = getLocalStorageSize();
-            const maxSize = 4 * 1024 * 1024; // 4MB（スマホでも安全）
+            const maxSize = 5 * 1024 * 1024; // 5MB（スマホ標準容量）
             const usagePercent = Math.round((currentSize / maxSize) * 100);
             const currentMB = (currentSize / 1024 / 1024).toFixed(2);
             
@@ -708,7 +708,7 @@
             else if (usagePercent > 60) statusColor = '#dd6b20';
             
             storageInfo.innerHTML = `
-                ブラウザ容量使用状況: ${currentMB}MB / 4MB (${usagePercent}%) 📱スマホ対応
+                ブラウザ容量使用状況: ${currentMB}MB / 5MB (${usagePercent}%) 📱スマホ対応
                 ${usagePercent > 80 ? ' ⚠️ 容量が不足しています' : ''}
             `;
             storageInfo.style.color = statusColor;
