@@ -642,30 +642,48 @@
                     musicItem.classList.add('selected');
                 }
                 
+                musicItem.innerHTML = `
+                    <div class="music-info">
+                        <div class="music-name">${file.name}</div>
+                        <div class="music-details">${(file.size / 1024 / 1024).toFixed(1)}MB</div>
+                        <div class="duration-info">長さ: 取得中...</div>
+                    </div>
+                    <div class="music-status">${selectedMusicIndex === index ? '選択中' : 'クリックで選択'}</div>
+                `;
+                
                 // 仮のオーディオオブジェクトで長さを取得
                 const tempAudio = new Audio();
                 tempAudio.preload = 'metadata';
                 
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    tempAudio.src = e.target.result;
+                if (file.data) {
+                    // LocalStorageから読み込まれたファイル（Base64データ）
+                    tempAudio.src = file.data;
                     tempAudio.onloadedmetadata = function() {
                         const durationElement = musicItem.querySelector('.duration-info');
                         if (durationElement) {
                             durationElement.textContent = `長さ: ${formatTime(tempAudio.duration)}`;
                         }
                     };
-                };
-                reader.readAsDataURL(file);
-                
-                musicItem.innerHTML = `
-                    <div class="music-info">
-                        <div class="music-name">${file.name}</div>
-                        <div class="music-details">${(file.size / 1024 / 1024).toFixed(1)}MB</div>
-                        <div class="duration-info">長さ: 読み込み中...</div>
-                    </div>
-                    <div class="music-status">${selectedMusicIndex === index ? '選択中' : 'クリックで選択'}</div>
-                `;
+                } else if (file instanceof File) {
+                    // 新規アップロードファイル
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        tempAudio.src = e.target.result;
+                        tempAudio.onloadedmetadata = function() {
+                            const durationElement = musicItem.querySelector('.duration-info');
+                            if (durationElement) {
+                                durationElement.textContent = `長さ: ${formatTime(tempAudio.duration)}`;
+                            }
+                        };
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    // データ形式が不明な場合
+                    const durationElement = musicItem.querySelector('.duration-info');
+                    if (durationElement) {
+                        durationElement.textContent = '長さ: 不明';
+                    }
+                }
                 
                 musicItem.addEventListener('click', function() {
                     selectMusic(index);
@@ -683,7 +701,7 @@
             selectedMusicIndex = index;
             const file = musicFiles[index];
             
-            // 既にBase64データがある場合はそれを使用
+            // Base64データがある場合（LocalStorageから読み込まれた）
             if (file.data) {
                 audioSourceElement.src = file.data;
                 audio.load();
@@ -696,7 +714,7 @@
                     statusMessage.textContent = `${file.name} (${formatTime(selectedMusicDuration)}) が選択されました。瞑想を始めてください。`;
                 };
             } else {
-                // Fileオブジェクトの場合（従来の処理）
+                // Fileオブジェクトの場合（新規アップロード）
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     audioSourceElement.src = e.target.result;
