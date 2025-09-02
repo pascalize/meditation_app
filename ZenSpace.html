@@ -373,6 +373,7 @@
                     <input type="file" id="music-file" accept="audio/mp3,audio/mpeg" multiple>
                     <label for="music-file" class="upload-btn">MP3ファイルを選択</label>
                     <p style="color: #718096; font-size: 14px;">一度に複数ファイルを選択できます</p>
+                    <div id="storage-info" style="font-size: 12px; color: #718096; margin-top: 10px;"></div>
                     
                     <!-- 進捗表示 -->
                     <div id="upload-progress" style="display: none; margin-top: 15px;">
@@ -478,6 +479,7 @@
         const currentMonthDisplay = document.getElementById('current-month-display');
         const prevMonthBtn = document.getElementById('prev-month');
         const nextMonthBtn = document.getElementById('next-month');
+        const storageInfo = document.getElementById('storage-info');
         
         // ローカルストレージから瞑想記録を読み込み
         function loadMeditationData() {
@@ -522,14 +524,95 @@
             return [];
         }
         
-        // LocalStorageに音楽ファイルを保存
+        // LocalStorageの使用量をチェック
+        function getLocalStorageSize() {
+            let total = 0;
+            for (let key in localStorage) {
+                if (localStorage.hasOwnProperty(key)) {
+                    total += localStorage[key].length + key.length;
+                }
+            }
+            return total;
+        }
+        
+        // ファイルサイズを推定（Base64は元サイズの約1.33倍）
+        function estimateStorageSize(files) {
+            return files.reduce((total, file) => {
+                if (file.data) {
+                    return total + file.data.length;
+                } else {
+                    return total + (file.size * 1.33); // Base64変換後の推定サイズ
+                }
+            }, 0);
+        }
+        
+        // LocalStorageに音楽ファイルを保存（容量制限対応）
         function saveMusicFiles(files) {
-            const filesToSave = files.map(file => ({
-                name: file.name,
-                data: file.data || null,
-                size: file.size
-            }));
-            localStorage.setItem('savedMusicFiles', JSON.stringify(filesToSave));
+            try {
+                const filesToSave = files.map(file => ({
+                    name: file.name,
+                    data: file.data || null,
+                    size: file.size
+                }));
+                
+                const dataString = JSON.stringify(filesToSave);
+                const currentSize = getLocalStorageSize();
+                const newDataSize = dataString.length;
+                const totalSize = currentSize + newDataSize;
+                
+                // 5MBを超える場合は警告
+                if (totalSize > 5 * 1024 * 1024) {
+                    throw new Error('QUOTA_EXCEEDED');
+                }
+                
+                localStorage.setItem('savedMusicFiles', dataString);
+                return true;
+            } catch (error) {
+                if (error.name === 'QuotaExceededError' || error.message === 'QUOTA_EXCEEDED') {
+                    handleStorageQuotaExceeded(files);
+                    return false;
+                } else {
+                    console.error('保存エラー:', error);
+                    return false;
+                }
+            }
+        }
+        
+        // 容量超過時の処理
+        function handleStorageQuotaExceeded(files) {
+            alert(`容量不足: ブラウザの保存容量を超えました。\n\n対処法:\n1. 小さなファイルを使用\n2. ファイル数を減らす\n3. ブラウザのデータを消去\n\n現在の使用量: ${Math.round(getLocalStorageSize() / 1024)}KB\n推定必要容量: ${Math.round(estimateStorageSize(files) / 1024)}KB`);
+            
+            // 既存の保存済みファイルがあるか確認
+            const saved = loadSavedMusic();
+            if (saved.length > 0) {
+                if (confirm('保存済みファイルを削除して新しいファイルを保存しますか？')) {
+                    localStorage.removeItem('savedMusicFiles');
+                    
+                    // 新しいファイルだけで再試行
+                    const newFiles = files.filter(file => !file.data);
+                    if (newFiles.length > 0 && saveMusicFiles(newFiles)) {
+                        statusMessage.textContent = '古いファイルを削除して新しいファイルを保存しました。';
+                    }
+                }
+            }
+        }
+        
+        // 容量情報を更新
+        function updateStorageInfo() {
+            const currentSize = getLocalStorageSize();
+            const maxSize = 5 * 1024 * 1024; // 5MB
+            const usagePercent = Math.round((currentSize / maxSize) * 100);
+            const currentMB = (currentSize / 1024 / 1024).toFixed(2);
+            
+            let statusColor = '#718096';
+            if (usagePercent > 80) statusColor = '#e53e3e';
+            else if (usagePercent > 60) statusColor = '#dd6b20';
+            
+            storageInfo.innerHTML = `
+                ブラウザ容量使用状況: ${currentMB}MB / 5MB (${usagePercent}%)
+                ${usagePercent > 80 ? ' ⚠️ 容量が不足しています' : ''}
+            `;
+            storageInfo.style.color = statusColor;
         }
         
         // 進捗表示要素を取得
@@ -607,8 +690,13 @@
                 const savedFiles = loadSavedMusic();
                 musicFiles = [...savedFiles, ...convertedFiles];
                 
-                // LocalStorageに保存
-                saveMusicFiles(musicFiles);
+                // LocalStorageに保存（失敗時の対応）
+                const saveSuccess = saveMusicFiles(musicFiles);
+                if (!saveSuccess) {
+                    // 保存に失敗した場合、メモリ上でのみ管理
+                    progressText.textContent = '保存できませんでしたが、セッション中は使用できます';
+                    fileStatus.textContent = 'ブラウザの容量不足のため保存されませんでした';
+                }
                 
                 displayMusicList();
                 
@@ -998,6 +1086,7 @@
         document.addEventListener('DOMContentLoaded', function() {
             renderCalendar();
             updateStats();
+            updateStorageInfo(); // 容量情報を表示
             
             // 保存済み音楽ファイルを読み込み
             musicFiles = loadSavedMusic();
